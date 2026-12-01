@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"SleepyCat least-privilege capabilities: only in-process events plus window drag/close. No shell, http, fs, opener, updater or webview-creation permissions are exposed to the frontend.","local":true,"windows":["main","menu","live"],"permissions":["core:event:default","core:window:allow-start-dragging","core:window:allow-close"]}}
