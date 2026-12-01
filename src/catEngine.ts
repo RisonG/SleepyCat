@@ -19,6 +19,7 @@ import {
   type PadPoint,
 } from './trackpad';
 import { catAudio, sampleTailYowlMouth } from './audio';
+import { DogSprite2D, hasDogSprite, DOG_SPRITE_PAW_LINE, type DogHead } from './dogSprite2d';
 import { t } from './i18n';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
@@ -1653,6 +1654,9 @@ export class KuroCatEngine {
     this.catBreed = resolved.breed;
     this.customSkin = resolved.customSkin;
     this.isDog = skin?.species === 'dog';
+    const wantsSprite = this.isDog && hasDogSprite(breedId);
+    if (wantsSprite && this.dogSprite?.id !== breedId) this.dogSprite = new DogSprite2D(breedId);
+    else if (!wantsSprite) this.dogSprite = null;
     if (!this.isDog) {
       this.peeT0 = -1e9;
       this.woofs2d.length = 0;
@@ -1932,6 +1936,11 @@ export class KuroCatEngine {
   private readonly woofs2d: Array<{ t0: number; x: number; y: number }> = [];
   /** Hook for a future bark sound; called whenever a "汪！" bubble pops. */
   public onDogBark: (() => void) | null = null;
+  /** Sprite artwork dog (e.g. golden) drawn instead of the cat body when available. */
+  private dogSprite: DogSprite2D | null = null;
+  private readonly dogPawTapAt: [number, number] = [-1e9, -1e9];
+  private dogBiteAt = -1e9;
+  private dogWagPhase = 0;
   private wakeAt = -10000;
   private nextZAt = 0;
   private pointerSamples: Array<{ t: number; dist: number }> = [];
@@ -2935,6 +2944,7 @@ export class KuroCatEngine {
       this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 320;
     const rawKeyPt = this.getKeyWorldCenter(spec);
     this.nameTag2d.onTypingImpulse(rawKeyPt.x < this.kbCenterX ? -1 : 1);
+    if (this.isDog) this.dogPawTapAt[rawKeyPt.x < this.kbCenterX ? 0 : 1] = now;
     const useTail = this.shouldUseTailForKey(spec, rawKeyPt, activelyMousing, prevAnyKeyAt, now);
 
     if (Math.random() < 0.16) {
@@ -3204,6 +3214,7 @@ export class KuroCatEngine {
   }
 
   public onMouseDown(button: string, point?: PadPoint): void {
+    if (this.isDog) this.dogBiteAt = performance.now();
     if (!this.mouseVisible && !this.tabletActive) return;
     if (this.pad.enabled && !this.tabletActive) this.pad.press(point);
     const now = performance.now();
@@ -4742,13 +4753,20 @@ export class KuroCatEngine {
         }
         if (this.tabletActive) {
           this.drawDrawingTablet(ctx);
-        } else if (this.mouseVisible) {
+        } else if (this.mouseVisible && !this.useDogSprite()) {
           this.drawMiniMouse(ctx);
         }
         this.drawKeyboard(ctx);
-        if (!this.tabletActive && this.mouseVisible) this.drawPadClick(ctx);
+        if (!this.tabletActive && this.mouseVisible && !this.useDogSprite()) this.drawPadClick(ctx);
         ctx.restore();
       }
+    }
+
+    // SleepyCat: sprite-artwork dogs replace the whole cat body layer stack.
+    if (this.useDogSprite()) {
+      this.drawDogSpriteScene(ctx, peekP);
+      ctx.restore();
+      return;
     }
 
     // Apply Edge-Peek transform to cat + paws + FX so ONLY the cat head & gripping paws peek cleanly from the screen border!
@@ -4852,9 +4870,14 @@ export class KuroCatEngine {
 
   private spawnWoof2D(): void {
     if (!this.isDog || this.privacyMode || this.peekAmount > 0.35) return;
-    const head = this.spinePoint(0.24, 0);
     const side = Math.random() < 0.5 ? -1 : 1;
-    this.woofs2d.push({ t0: performance.now(), x: head.x + side * 46, y: head.y - 62 });
+    if (this.dogSprite) {
+      const { x, y, size } = this.dogSpriteBox();
+      this.woofs2d.push({ t0: performance.now(), x: x + size * (0.5 + side * 0.2), y: y + size * 0.04 });
+    } else {
+      const head = this.spinePoint(0.24, 0);
+      this.woofs2d.push({ t0: performance.now(), x: head.x + side * 46, y: head.y - 62 });
+    }
     if (this.woofs2d.length > 3) this.woofs2d.shift();
     this.onDogBark?.();
   }
@@ -4882,6 +4905,7 @@ export class KuroCatEngine {
         : 0;
     this.dogPant += (pantWant - this.dogPant) * (1 - Math.exp(-(pantWant ? 6 : 3) * dt));
     this.dogPantPhase = (this.dogPantPhase + dt * 8.5 * (0.6 + 0.4 * this.dogPant)) % (Math.PI * 200);
+    this.dogWagPhase = (this.dogWagPhase + dt * (2.4 + 13 * this.dogWag)) % (Math.PI * 200);
 
     const idleMs = now - this.lastAnyKeyAt;
     if (this.dogIdlePee && calm && !this.treatActive && now >= this.nextDogIdlePeeAt && idleMs > 9000) {
@@ -4899,10 +4923,59 @@ export class KuroCatEngine {
     }
   }
 
+  /** Sprite box: about as wide as the keyboard, front paws resting on its back edge. */
+  private dogSpriteBox(): { x: number; y: number; size: number; kbTop: number } {
+    const kbTop = this.kbCenterY - this.kbHeight / 2;
+    const size = Math.min(this.logicalH * 0.75, 330);
+    return { x: this.catCenterX - size / 2, y: kbTop + 16 - DOG_SPRITE_PAW_LINE * size, size, kbTop };
+  }
+
+  private useDogSprite(): boolean {
+    return this.isDog && this.dogSprite !== null && this.dogSprite.ready;
+  }
+
+  /** Sprite dog scene: lying behind the keyboard, paws on its back edge, mouse held in the mouth. */
+  private drawDogSpriteScene(ctx: CanvasRenderingContext2D, peekP: number): void {
+    const sprite = this.dogSprite;
+    if (!sprite) return;
+    const now = performance.now();
+    const { x, y, size, kbTop } = this.dogSpriteBox();
+    const lastWoof = this.woofs2d.length ? this.woofs2d[this.woofs2d.length - 1].t0 : -1e9;
+    const mousing = this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 900;
+    let head: DogHead = 'idle';
+    if (this.privacyMode || this.sleepAmount > 0.5) head = 'sleep';
+    else if (now - lastWoof < 650) head = 'bark';
+    else if (mousing) head = 'mouse';
+    else if (this.petEnergy > 0.4 || this.chinScratchEnergy > 0.3) head = 'happy';
+    else if (this.dogPant > 0.35) head = 'pant';
+    else if (this.isBlinking) head = 'sleep';
+    const tap = (at: number) => Math.max(0, 1 - (now - at) / 170);
+    const peeU = (now - this.peeT0) / DOG_PEE_MS;
+    sprite.draw(ctx, x, y, size, {
+      breath: Math.sin(this.breathPhase),
+      lookX: Math.max(-1, Math.min(1, this.mouseTargetOffsetX / 10)),
+      lookY: Math.max(-1, Math.min(1, this.mouseTargetOffsetY / 9)),
+      wag: this.dogWag,
+      wagPhase: this.dogWagPhase,
+      head,
+      tapLeft: tap(this.dogPawTapAt[0]),
+      tapRight: tap(this.dogPawTapAt[1]),
+      bite: Math.max(0, 1 - (now - this.dogBiteAt) / 220),
+      pee: peeU >= 0 && peeU <= 1 ? peeU : null,
+      alpha: Math.max(0, 1 - peekP * 1.6),
+      standLine: kbTop - 6,
+    });
+    this.drawWoofs2D(ctx, now);
+    if (this.showKeyBubbles && !this.privacyMode && !this.gamepadActive && peekP < 0.4) {
+      this.drawKeyBubbles(ctx);
+    }
+  }
+
   private dogAnimating(now: number): boolean {
     return (
       this.isDog &&
-      (this.dogWag > 0.02 || this.dogPant > 0.02 || this.woofs2d.length > 0 || now - this.peeT0 < DOG_PUDDLE_MS)
+      (this.dogWag > 0.02 || this.dogPant > 0.02 || this.woofs2d.length > 0 || now - this.peeT0 < DOG_PUDDLE_MS ||
+        now - this.dogBiteAt < 260 || now - Math.max(this.dogPawTapAt[0], this.dogPawTapAt[1]) < 220)
     );
   }
 
