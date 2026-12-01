@@ -1,45 +1,21 @@
-# Security Policy & Official Distribution Channels
+# 安全说明
 
-## Official Distribution Channels (ONLY Trusted Sources)
+SleepyCat 是基于 [KuroCat](https://github.com/qianyiai/KuroCat)（MIT License）的**个人自用二次开发版本**，不是 KuroCat 官方版本，与 KuroCat 作者无关。
 
-KuroCat is developed and maintained exclusively by **Qianyi (`@qianyiai`)**. Only the following distribution channels are official:
+## 完全离线
 
-1. **Official Website & Verified CDN**: `https://kurocat.org/` (Downloads & SHA-256: `https://kurocat.org/download/`)
-2. **Official Quark Cloud Mirror (China — Win / macOS / Android)**: `https://pan.quark.cn/s/673684ea4103` (folder `KuroCat 谦一_官方`, share code `/~f3813cZv6O~:/`)
-3. **Official GitHub Repository & Releases**: `https://github.com/qianyiai/KuroCat`
-4. **Official macOS Homebrew Tap**: `https://github.com/qianyiai/homebrew-tap` (`brew install --cask qianyiai/tap/kurocat`)
+- **不联网**：移除了自动更新、遥测、MCP、OBS 和 AI 服务接口；程序里没有网络调用，界面有严格的内容安全策略和页面跳转拦截
+- **不记录输入**：不保存、不上传键盘输入内容；在密码框里打字时小猫会闭眼，不显示按键
+- **不擅自动系统**：不会自动开机启动，启动时不弹系统授权框，也不会自动授予或重置任何系统权限
+- **只用两个可选权限**：辅助功能、输入监控，仅用于让小猫跟随键盘。不授权也能正常使用
 
-Every official release publishes 64-character **SHA-256 checksums** on both GitHub Releases and `https://kurocat.org/download/`.
+详细的审查过程和验证方法见 [docs/SLEEPYCAT_SECURITY_AUDIT.md](docs/SLEEPYCAT_SECURITY_AUDIT.md)。
 
----
+## 获取与校验
 
-## Active Security Advisory: Impersonation & Suspected Malware Site (`kurocat.net`)
+- 本项目只在这个仓库提供源码，没有官方网站、网盘或其他下载渠道
+- 安装包是个人自用构建，没有经过 Apple 公证。推荐自行从源码构建（`scripts/package-macos.sh`）；如果拿到的是别人发来的安装包，请核对随附的 `.sha256` 校验值
 
-**Date Published**: 2026-11-26  
-**Advisory URL**: https://kurocat.org/en/security/ (中文: https://kurocat.org/security/)
+## 问题反馈
 
-We have identified an unaffiliated impersonation website (**`kurocat.net`**, registered 2026-11-24 via NameSilo, proxied via Cloudflare) spoofing the official KuroCat website and distributing an unauthorized, heavily padded Windows archive directly from its own server while linking other platforms to our real GitHub repository as a decoy.
-
-### Indicators of Compromise (IoCs)
-
-- **Fake Website**: `https://kurocat.net/` · `https://kurocat.net/downloads.html`
-- **Unauthorized Payload URL**: `https://kurocat.net/KuroCat.v5.1.0.zip`
-- **Archive Size**: `67,371,456` bytes (`64.25 MB`)
-- **Archive SHA-256**: `19ad10c48a7448584f1d00aa086f52b38231bacd659f04e83d3cefc60209796d`
-- **Suspicious Contents Inside Archive**:
-  - `KuroCat.v5.1.0/KuroCat.exe` (`37,666,577` bytes / `35.92 MB`, CRC32 `0e67ba17`) — **NOT an official KuroCat binary** (official `v5.1.0` Windows 10/11 NSIS installer is `KuroCat-5.1.0-x64-setup.exe`, `2,265,943` bytes / `2.16 MB`, SHA-256 `c9d49aeab4b6433cfd2ad10e6032e8b47819f50bbba39dc7133c021d50a01f9f`; official `v5.1.2` installer is `2.23 MB`).
-  - `KuroCat.v5.1.0/bin/resources.pak` (`50,331,648` bytes = exact `48.00 MiB`, STORED uncompressed) — **does not exist in KuroCat**; classic scanner/AV size-evasion padding.
-  - `KuroCat.v5.1.0/bin/versions.dat` (`2,097,152` bytes = exact `2.00 MiB`, STORED uncompressed) — **does not exist in KuroCat**.
-  - `KuroCat.v5.1.0/config.ini`, `docs/usage.txt` — **do not exist in KuroCat**.
-
-### If You Downloaded or Executed Files from `kurocat.net`
-
-1. **Disconnect the affected Windows PC from the internet** immediately.
-2. **Delete the downloaded ZIP and extracted `KuroCat.v5.1.0` folder**.
-3. Run a full offline/deep scan with **Windows Defender (Microsoft Defender Offline)** and a reputable second-opinion scanner (e.g., Malwarebytes).
-4. **From a separate, clean device**, rotate passwords, sign out active browser sessions, and revoke API tokens / SSH keys / crypto wallets that were stored in browsers or locally on the affected machine.
-5. Reinstall KuroCat **only** from `https://kurocat.org/download/` or `https://github.com/qianyiai/KuroCat/releases` and verify the SHA-256 hash before running.
-
-## Reporting Security Issues or Impersonation Sites
-
-Please report vulnerabilities or fake distribution domains via [GitHub Issues](https://github.com/qianyiai/KuroCat/issues) or GitHub Private Vulnerability Reporting on `qianyiai/KuroCat`.
+发现安全问题，请在本仓库提 Issue。请不要在 Issue 里贴出密码、密钥等敏感信息。

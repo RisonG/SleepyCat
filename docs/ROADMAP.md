@@ -56,7 +56,7 @@
 
 ## ⚪ 以后再说
 
-- `.github/workflows/release.yml` 仍是上游 KuroCat 的发布流程，若要用 GitHub 自动发版需要重写
+- 已删除上游 KuroCat 的 GitHub 发布流程；以后如果要用 GitHub 自动发版，需要另写一个
 - Windows / Linux / Android 代码只做了编译层面的清理，没有构建和测试
 - 依赖提示：`chrono`、`proc-macro-error` 不再维护，`glib`（仅 Linux）有 unsound 提示，暂无安全漏洞
 

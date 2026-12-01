@@ -1,6 +1,6 @@
 # SleepyCat 🐈
 
-一只陪你打字的桌面小猫（也有小狗）。基于开源项目 [KuroCat](https://github.com/qianyiai/KuroCat) 二次开发，重点做了**隐私与安全加固**：完全离线运行，不联网、不自动更新、不上传任何数据。
+一只陪你打字的桌面小猫（也有小狗）。这是个人自用的二次开发版本，基于开源项目 [KuroCat](https://github.com/qianyiai/KuroCat)，重点做了**隐私与安全加固**：完全离线运行，不联网、不自动更新、不上传任何数据。
 
 > 当前版本：**v1.0.0** · 平台：macOS（Apple 芯片，macOS 11+）
 
@@ -32,6 +32,7 @@ scripts/package-macos.sh          # 打包：输出到 release/
 
 - [安全审查报告与修改记录](docs/SLEEPYCAT_SECURITY_AUDIT.md)
 - [开发清单 / 后续计划](docs/ROADMAP.md)
+- [安全说明](SECURITY.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)
 - 上游原版说明：[docs/upstream/](docs/upstream/)
 
