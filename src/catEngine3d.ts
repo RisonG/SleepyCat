@@ -13,7 +13,7 @@ import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { CastHandover, disposeSharedActorLayer } from './siameseHandover';
 import { t as tr } from './i18n';
-import { DogModel3D } from './dog3d';
+import { DogPlush3D } from './dogPlush3d';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
 import { HandoverStage, type HandoverStageHost } from './handoverStage';
@@ -1170,7 +1170,7 @@ export class KuroCatEngine3D {
   // ---- SleepyCat dog behaviours (only active when the skin has `species: 'dog'`) ----
   private dogWagAmt = 0;
   /** Dedicated dog rig (replaces the seated cat when the skin is a dog). */
-  private dogModel: DogModel3D | null = null;
+  private dogModel: DogPlush3D | null = null;
   private dogPantAmt = 0;
   private dogPantPhase = 0;
   private dogPantUntil = -100;
@@ -3914,7 +3914,7 @@ export class KuroCatEngine3D {
 
   private syncDogModel(skin: CatSkinConfig): void {
     if (skin.species === 'dog') {
-      if (!this.dogModel) this.dogModel = new DogModel3D(this.scene, this.homePos, this.catRoot.scale.x);
+      if (!this.dogModel) this.dogModel = new DogPlush3D(this.scene, this.homePos, this.catRoot.scale.x);
       this.dogModel.setSkin(skin);
       this.dogModel.setVisible(true);
     } else if (this.dogModel?.visible) {

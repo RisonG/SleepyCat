@@ -37,7 +37,7 @@ const SPRITE_SETS: Record<string, Record<string, string>> = {
 };
 
 export function hasDogSprite(id: string | null | undefined): boolean {
-  return Boolean(id && SPRITE_SETS[id]);
+  return Boolean(id && Object.prototype.hasOwnProperty.call(SPRITE_SETS, id));
 }
 
 /** Normalised (0..1) anchor points taken from the artwork's layers.json. */
