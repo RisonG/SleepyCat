@@ -199,7 +199,7 @@
 
 1. **没有启用 App Sandbox**：启用后会导致基于 AX 的密码框检测（隐私保护）、全局键鼠监听和登录项失效，与“完整保留”的要求冲突。网络限制目前靠“代码中无网络实现 + CSP + 导航守卫 + 最小 capabilities”实现。WKWebView 的网络进程归 Apple 管理，如果需要系统级强制断网，建议配合 LuLu / Little Snitch 等防火墙对 `SleepyCat` 设置拒绝规则。
 2. **`macOSPrivateApi: true`**：透明窗口需要用到，所以无法上架 Mac App Store。
-3. **ad-hoc 签名**：每次重新构建，cdhash 都会变化，macOS 可能显示开关开着但权限实际失效。处理方法：托盘 → macOS 输入权限 → 重置旧权限，或在系统设置里删掉旧条目再重新添加。如需长期稳定，可以用 `scripts/macos-codesign.sh create-cert` 生成固定的自签证书。
+3. **签名**：已改为固定的自签名证书（`scripts/package-macos.sh` 用 rcodesign 签名，全程不碰钥匙串，证书在仓库外的 `~/.sleepycat-signing/`）。指定要求为 `identifier "com.sleepycat.desktop" and certificate leaf = H"…"`，升级后授权不会失效，Hardened Runtime 保留。自签名证书没有经过 Apple 公证，第一次打开仍需在“隐私与安全性”里放行。
 4. **非 macOS 平台**：Windows/Linux/麒麟代码只做了编译层面的引用清理，没有构建或测试。上游的 GitHub 发布流程 `release.yml`、`CODE_SIGNING_POLICY.md` 已删除，`SECURITY.md` 已改写为 SleepyCat 版本，上游的 README 移到了 `docs/upstream/`。
 5. `website/`、`scripts/generate-kurocat-subpages.mjs`、`scripts/postbuild-kurocat-seo.mjs`、README 是上游官网和文档，包含外部链接，但不会打包进 App。
 6. `cats.rs` 中原本供 MCP 调用的自定义皮肤写入函数现已无调用方（编译器提示为 dead code），运行时不可达。
