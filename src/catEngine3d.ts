@@ -13,6 +13,7 @@ import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { CastHandover, disposeSharedActorLayer } from './siameseHandover';
 import { t as tr } from './i18n';
+import { DogModel3D } from './dog3d';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
 import { HandoverStage, type HandoverStageHost } from './handoverStage';
@@ -1168,6 +1169,8 @@ export class KuroCatEngine3D {
 
   // ---- SleepyCat dog behaviours (only active when the skin has `species: 'dog'`) ----
   private dogWagAmt = 0;
+  /** Dedicated dog rig (replaces the seated cat when the skin is a dog). */
+  private dogModel: DogModel3D | null = null;
   private dogPantAmt = 0;
   private dogPantPhase = 0;
   private dogPantUntil = -100;
@@ -3057,6 +3060,7 @@ export class KuroCatEngine3D {
   };
 
   public setCatSkin(skin: CatSkinConfig): void {
+    this.syncDogModel(skin);
     this.clearPendingHandoverCoalesce(true);
     if (this.film) this.releaseCastHandover();
     this.currentSkin = skin;
@@ -3906,6 +3910,35 @@ export class KuroCatEngine3D {
 
   public triggerKneadDemo(): void {
     this.startIdleVignette('knead', 4.0);
+  }
+
+  private syncDogModel(skin: CatSkinConfig): void {
+    if (skin.species === 'dog') {
+      if (!this.dogModel) this.dogModel = new DogModel3D(this.scene, this.homePos, this.catRoot.scale.x);
+      this.dogModel.setSkin(skin);
+      this.dogModel.setVisible(true);
+    } else if (this.dogModel?.visible) {
+      this.dogModel.setVisible(false);
+      this.setSeatedCatVisible(true);
+    }
+  }
+
+  /** Runs after the shared behaviour engine: keeps the cat hidden and poses the dog rig. */
+  private updateDogModel(dt: number): void {
+    const dog = this.dogModel;
+    if (!dog?.visible) return;
+    this.setSeatedCatVisible(false);
+    dog.root.position.copy(this.catRoot.position);
+    dog.root.rotation.z = this.catRoot.rotation.z;
+    dog.update({
+      dt,
+      lookX: Math.tanh(this.cursorNdc.x * 1.45),
+      lookY: Math.tanh(this.cursorNdc.y * 1.35),
+      pawLeft: this.arms.find((a) => a.s < 0)?.hand ?? null,
+      pawRight: this.arms.find((a) => a.s > 0)?.hand ?? null,
+      wag: this.dogWagAmt,
+      sleep: this.sleepAmt,
+    });
   }
 
   private get isDog(): boolean {
@@ -7051,6 +7084,7 @@ export class KuroCatEngine3D {
       this.spawnFx('z', zPos, new THREE.Vector3(0.08, 0.36, 0), 0.22, 2.3);
     }
 
+    this.updateDogModel(dt);
     this.updateWoofs(dt, t);
     this.updateTransientFx(dt, t);
   }
