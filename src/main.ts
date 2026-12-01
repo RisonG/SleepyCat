@@ -12,7 +12,6 @@ import {
 import type { KuroCatEngine, PeekEdge } from './catEngine';
 import { catAudio } from './audio';
 import { applyPetInteraction, type PetInteractionEvent } from './petInteraction';
-import { hasDogSprite } from './dogSprite2d';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import {
   buildNameTagConfigForCat,
@@ -913,8 +912,6 @@ function shouldUseGamepadNow(): boolean {
 function wants3DNow(): boolean {
   return (
     settings.renderMode !== '2d' &&
-    // SleepyCat: dogs with sprite artwork are drawn by the 2D engine.
-    !hasDogSprite(settings.catBreed) &&
     !tailPickerOpen &&
     !isWin7Ulw &&
     !webgl3dUnavailable

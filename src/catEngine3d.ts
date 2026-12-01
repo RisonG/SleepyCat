@@ -14,6 +14,8 @@ import { catAudio, sampleTailYowlMouth } from './audio';
 import { CastHandover, disposeSharedActorLayer } from './siameseHandover';
 import { t as tr } from './i18n';
 import { DogPlush3D } from './dogPlush3d';
+import { DogPuppet3D } from './dogPuppet3d';
+import { hasDogSprite, type DogHead } from './dogSprite2d';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
 import { HandoverStage, type HandoverStageHost } from './handoverStage';
@@ -1171,6 +1173,10 @@ export class KuroCatEngine3D {
   private dogWagAmt = 0;
   /** Dedicated dog rig (replaces the seated cat when the skin is a dog). */
   private dogModel: DogPlush3D | null = null;
+  /** Inflated-illustration dog for skins that have sprite artwork (e.g. golden). */
+  private dogPuppet: DogPuppet3D | null = null;
+  private readonly dogTapAt: [number, number] = [-100, -100];
+  private dogBiteAt = -100;
   private dogPantAmt = 0;
   private dogPantPhase = 0;
   private dogPantUntil = -100;
@@ -3913,18 +3919,59 @@ export class KuroCatEngine3D {
   }
 
   private syncDogModel(skin: CatSkinConfig): void {
-    if (skin.species === 'dog') {
+    const dog = skin.species === 'dog';
+    const puppet = dog && hasDogSprite(skin.id);
+    if (puppet) {
+      if (!this.dogPuppet) this.dogPuppet = new DogPuppet3D(this.scene, this.homePos, this.catRoot.scale.x);
+      this.dogPuppet.setSkin(skin);
+      this.dogPuppet.setVisible(true);
+    } else {
+      this.dogPuppet?.setVisible(false);
+    }
+    if (dog && !puppet) {
       if (!this.dogModel) this.dogModel = new DogPlush3D(this.scene, this.homePos, this.catRoot.scale.x);
       this.dogModel.setSkin(skin);
       this.dogModel.setVisible(true);
-    } else if (this.dogModel?.visible) {
-      this.dogModel.setVisible(false);
+    } else {
+      this.dogModel?.setVisible(false);
+    }
+    if (!dog) {
       this.setSeatedCatVisible(true);
+      this.desk.mouseGroup.visible = true;
     }
   }
 
   /** Runs after the shared behaviour engine: keeps the cat hidden and poses the dog rig. */
   private updateDogModel(dt: number): void {
+    const puppet = this.dogPuppet;
+    if (puppet?.visible) {
+      this.setSeatedCatVisible(false);
+      this.desk.mouseGroup.visible = false; // the dog holds the mouse in its mouth
+      puppet.root.position.copy(this.catRoot.position);
+      puppet.root.rotation.z = this.catRoot.rotation.z;
+      const t = this.elapsed;
+      const lastWoof = this.woofs.length ? this.woofs[this.woofs.length - 1].t0 : -100;
+      let head: DogHead = 'idle';
+      if (this.privacyMode || this.sleepAmt > 0.5) head = 'sleep';
+      else if (t - lastWoof < 0.65) head = 'bark';
+      else if (t - this.lastMouse < 0.9) head = 'mouse';
+      else if (this.petting || t < this.chinUntil) head = 'happy';
+      else if (this.dogPantAmt > 0.35) head = 'pant';
+      const peeU = (t - this.peeT0) / DOG_PEE_DUR;
+      puppet.update({
+        dt,
+        lookX: Math.tanh(this.cursorNdc.x * 1.45),
+        lookY: Math.tanh(this.cursorNdc.y * 1.35),
+        wag: this.dogWagAmt,
+        sleep: this.sleepAmt,
+        head,
+        tapLeft: Math.max(0, 1 - (t - this.dogTapAt[0]) / 0.17),
+        tapRight: Math.max(0, 1 - (t - this.dogTapAt[1]) / 0.17),
+        bite: Math.max(0, 1 - (t - this.dogBiteAt) / 0.22),
+        pee: peeU >= 0 && peeU <= 1 ? peeU : null,
+      });
+      return;
+    }
     const dog = this.dogModel;
     if (!dog?.visible) return;
     this.setSeatedCatVisible(false);
@@ -4609,6 +4656,7 @@ export class KuroCatEngine3D {
     this.sSquash.kick(0.32);
     this.sPitch.kick(0.75);
     this.nameTag3d.onTypingImpulse(paw.side);
+    if (this.isDog) this.dogTapAt[paw.side < 0 ? 0 : 1] = this.elapsed;
     if (this.showKeyBubbles) {
       this.spawnKeyPopup(k.spec.id, k.spec.bubble || k.spec.label || k.spec.id, paw.side);
     }
@@ -4774,6 +4822,7 @@ export class KuroCatEngine3D {
   }
 
   public onMouseDown(btn: string, point?: PadPoint): void {
+    if (this.isDog) this.dogBiteAt = this.elapsed;
     if (this.desk.pad.enabled) this.desk.pad.press(point);
     this.wake('abrupt');
     this.lastMouse = this.elapsed;

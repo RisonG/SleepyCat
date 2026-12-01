@@ -36,6 +36,11 @@ const SPRITE_SETS: Record<string, Record<string, string>> = {
   },
 };
 
+/** Artwork URLs for a sprite dog (shared by the 2D renderer and the inflated 3D puppet). */
+export function dogSpriteUrls(id: string | null | undefined): Record<string, string> | null {
+  return id && Object.prototype.hasOwnProperty.call(SPRITE_SETS, id) ? SPRITE_SETS[id] : null;
+}
+
 export function hasDogSprite(id: string | null | undefined): boolean {
   return Boolean(id && Object.prototype.hasOwnProperty.call(SPRITE_SETS, id));
 }

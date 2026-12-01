@@ -7,7 +7,6 @@ import {
 } from './catEngine';
 import { catAudio } from './audio';
 import { applyPetInteraction, type PetInteractionEvent } from './petInteraction';
-import { hasDogSprite } from './dogSprite2d';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import {
   buildNameTagConfigForCat,
@@ -328,8 +327,7 @@ function computeObsGamepadOn(activeCat: CatSkinConfig | undefined): boolean {
 
 function wantsObs3D(activeCat: CatSkinConfig | undefined, mode: ObsRenderMode): boolean {
   return mode === '3d' &&
-    !webglBlocked &&
-    !hasDogSprite(activeCat?.id);
+    !webglBlocked;
 }
 
 function syncObs3D(
